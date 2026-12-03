@@ -10,8 +10,13 @@ if ($baseUrl -notmatch "^https?://") {
 }
 
 $uri = [Uri]$baseUrl
-Write-Host "Resolving $($uri.Host)..."
-Resolve-DnsName -Name $uri.Host -ErrorAction Stop | Select-Object -First 1 Name,IPAddress
+$ipAddress = $null
+if ([System.Net.IPAddress]::TryParse($uri.Host, [ref]$ipAddress)) {
+    Write-Host "Endpoint host is an IP address; DNS lookup is unnecessary."
+} else {
+    Write-Host "Resolving $($uri.Host)..."
+    Resolve-DnsName -Name $uri.Host -ErrorAction Stop | Select-Object -First 1 Name,IPAddress
+}
 
 $port = if ($uri.IsDefaultPort) { 80 } else { $uri.Port }
 Write-Host "Testing TCP connectivity to $($uri.Host):$port..."
