@@ -4,8 +4,3 @@ __pycache__/
 *.pyc
 *.db
 .env
-.terraform/
-*.tfstate
-*.tfstate.*
-*.tfplan
-crash.log
