@@ -60,6 +60,10 @@ terraform validate
 terraform plan
 ```
 
+GitHub Actions runs these validations when changes are pushed to this lab or
+opened in a pull request; it validates the files but does not deploy Azure
+resources.
+
 By default, the plan contains only the network foundation and NSGs; the VNets
 are not connected to each other. To create VNet peerings, set
 `enable_vnet_peering = true`; cross-VNet data transfer can then incur charges.
