@@ -1,0 +1,12 @@
+location            = "eastus2"
+resource_group_name = "flask-network-lab-rg"
+name_prefix         = "flask-lab"
+
+# Optional. Check remaining Azure free-service quotas before enabling.
+enable_app_vm = false
+enable_public_web = false
+
+# Required only when enable_app_vm is true.
+# admin_ssh_public_key = "ssh-rsa ..."
+# Required when enable_public_web is true. Must be globally unique in Azure.
+# public_dns_label = "flask-todo-unique-label"

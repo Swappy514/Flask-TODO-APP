@@ -1,0 +1,9 @@
+.git
+.terraform
+__pycache__
+*.py[cod]
+instance
+azure-network-lab
+.github
+*.tfstate
+*.tfvars

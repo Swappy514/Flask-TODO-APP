@@ -1,0 +1,86 @@
+#cloud-config
+package_update: true
+packages:
+  - curl
+  - nginx
+  - certbot
+  - python3-certbot-nginx
+  - git
+  - python3-venv
+
+users:
+  - default
+  - name: flaskapp
+    system: true
+    shell: /usr/sbin/nologin
+    no_create_home: true
+
+runcmd:
+  - git clone ${app_repo_url} /opt/flask-todo
+  - |
+    python3 - <<'PY'
+    from pathlib import Path
+
+    app_file = Path("/opt/flask-todo/app/__init__.py")
+    source = app_file.read_text()
+    old_import = "from flask import Flask"
+    old_secret = "app.config['SECRET_KEY'] = 'your_secret_key'"
+    if old_import not in source or old_secret not in source:
+        raise SystemExit("Expected Flask app configuration was not found.")
+    source = source.replace(old_import, "import os\n\nfrom flask import Flask", 1)
+    source = source.replace(
+        old_secret,
+        "app.config['SECRET_KEY'] = os.environ.get('SECRET_KEY', 'your_secret_key')",
+        1,
+    )
+    app_file.write_text(source)
+    PY
+  - python3 -m venv /opt/flask-todo/venv
+  - /opt/flask-todo/venv/bin/pip install Flask Flask-SQLAlchemy gunicorn
+  - chown -R flaskapp:flaskapp /opt/flask-todo
+  - |
+    printf 'SECRET_KEY=%s\n' "$(python3 -c 'import secrets; print(secrets.token_hex(32))')" > /etc/flask-todo.env
+    chmod 600 /etc/flask-todo.env
+  - |
+    cat > /etc/systemd/system/flask-todo.service <<'EOF'
+    [Unit]
+    Description=Flask TODO app
+    After=network-online.target
+    Wants=network-online.target
+
+    [Service]
+    Type=simple
+    WorkingDirectory=/opt/flask-todo
+    EnvironmentFile=/etc/flask-todo.env
+    ExecStart=/opt/flask-todo/venv/bin/gunicorn --bind 0.0.0.0:5000 run:app
+    Restart=on-failure
+    User=flaskapp
+    Group=flaskapp
+
+    [Install]
+    WantedBy=multi-user.target
+    EOF
+  - |
+    cat > /etc/nginx/sites-available/flask-todo <<'EOF'
+    server {
+        listen 80 default_server;
+        server_name ${app_fqdn};
+
+        location / {
+            proxy_pass http://127.0.0.1:5000;
+            proxy_set_header Host $host;
+            proxy_set_header X-Real-IP $remote_addr;
+            proxy_set_header X-Forwarded-For $proxy_add_x_forwarded_for;
+            proxy_set_header X-Forwarded-Proto $scheme;
+        }
+    }
+    EOF
+    ln -sf /etc/nginx/sites-available/flask-todo /etc/nginx/sites-enabled/flask-todo
+    rm -f /etc/nginx/sites-enabled/default
+    nginx -t
+  - systemctl daemon-reload
+  - systemctl enable --now flask-todo.service
+  - systemctl enable --now nginx
+%{ if app_fqdn != "_" ~}
+  - certbot --nginx --non-interactive --agree-tos --register-unsafely-without-email -d ${app_fqdn}
+%{ endif ~}
